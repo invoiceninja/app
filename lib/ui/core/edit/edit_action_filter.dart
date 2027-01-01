@@ -34,6 +34,10 @@ import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 ///    runs (`dispatchAfterSaveOnCreate`), and "save and send" is what a new
 ///    user came to do. A group is kept or dropped whole, by its own kind.
 ///
+///  * **On create**, [leadsOnCreate] goes first: Send Email on a billing
+///    document. It is what a new one is written for, and it sat under PDF.
+///    An existing record keeps the order its own page has.
+///
 /// On an existing record (`isCreate == false`) the full set is kept (minus
 /// Edit), matching the detail screen.
 ///
@@ -46,13 +50,21 @@ List<EntityActionItem<A>> filterForEditScreen<A>(
   required bool isCreate,
   required bool Function(A kind) isLifecycle,
   bool Function(A kind)? offeredOnCreate,
+  A? leadsOnCreate,
 }) {
-  return [
+  final kept = [
     for (final item in items)
       if (!item.isEdit &&
           !item.isNavigationOnly &&
           !(isCreate && (isLifecycle(item.kind) || item.needsSavedRecord)) &&
           !(isCreate && !(offeredOnCreate?.call(item.kind) ?? true)))
         item.isPrimary ? item.copyWith(isPrimary: false) : item,
+  ];
+  if (!isCreate || leadsOnCreate == null) return kept;
+  return [
+    for (final item in kept)
+      if (item.kind == leadsOnCreate) item,
+    for (final item in kept)
+      if (item.kind != leadsOnCreate) item,
   ];
 }

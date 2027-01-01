@@ -1784,6 +1784,7 @@
   "received_from": "Prijaté od",
   "apply_to_invoices": "Použiť na faktúry",
   "payment_apply_more_not_shown": "Nezobrazujú sa všetky otvorené faktúry. Ak chcete nájsť konkrétnu, filtrujte podľa čísla.",
+  "show_other_invoices": "Zobraziť ďalšie faktúry",
   "cash_flow": "Peňažný tok",
   "date_cannot_be_earlier_than": "Nemôže byť skôr ako :field",
   "date_must_be_earlier_than": "Musí byť skôr ako :field",

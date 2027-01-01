@@ -1788,6 +1788,7 @@
   "received_from": "Modtaget fra",
   "apply_to_invoices": "Anvend på fakturaer",
   "payment_apply_more_not_shown": "Ikke alle åbne fakturaer vises. Filtrer efter nummer for at finde en.",
+  "show_other_invoices": "Vis andre fakturaer",
   "cash_flow": "Pengestrøm",
   "date_cannot_be_earlier_than": "Må ikke være før :field",
   "date_must_be_earlier_than": "Skal være før :field",

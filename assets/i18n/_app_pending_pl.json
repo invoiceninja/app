@@ -1785,6 +1785,7 @@
   "received_from": "Otrzymano od",
   "apply_to_invoices": "Zastosuj do faktur",
   "payment_apply_more_not_shown": "Nie są wyświetlane wszystkie otwarte faktury. Filtruj według numeru, aby znaleźć fakturę.",
+  "show_other_invoices": "Pokaż inne faktury",
   "cash_flow": "Przepływ pieniężny",
   "date_cannot_be_earlier_than": "Nie może być wcześniej niż :field",
   "date_must_be_earlier_than": "Musi być wcześniej niż :field",

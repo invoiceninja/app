@@ -1784,6 +1784,7 @@
   "received_from": "Получено от",
   "apply_to_invoices": "Прилагане към фактури",
   "payment_apply_more_not_shown": "Не всички отворени фактури са показани. Филтрирайте по номер, за да намерите някоя.",
+  "show_other_invoices": "Показване на другите фактури",
   "cash_flow": "Паричен поток",
   "date_cannot_be_earlier_than": "Не може да е по-рано от :field",
   "date_must_be_earlier_than": "Трябва да е по-рано от :field",

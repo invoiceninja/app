@@ -1854,6 +1854,7 @@
   "received_from": "Mottagen från",
   "apply_to_invoices": "Tillämpa på fakturor",
   "payment_apply_more_not_shown": "Alla öppna fakturor visas inte. Filtrera på nummer för att hitta en.",
+  "show_other_invoices": "Visa andra fakturor",
   "cash_flow": "Kassaflöde",
   "date_cannot_be_earlier_than": "Får inte vara tidigare än :field",
   "date_must_be_earlier_than": "Måste vara tidigare än :field",

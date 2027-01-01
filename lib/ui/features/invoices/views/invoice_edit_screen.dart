@@ -270,6 +270,7 @@ class InvoiceEditScreen extends StatelessWidget {
               isCreate: vm.isCreate,
               isLifecycle: InvoiceActions.isLifecycle,
               offeredOnCreate: InvoiceActions.offeredOnCreate,
+              leadsOnCreate: InvoiceAction.sendEmail,
             ),
           ),
       saveParamFor: (a) => InvoiceActions.saveParamFor(a as InvoiceAction),

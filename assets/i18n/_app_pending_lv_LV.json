@@ -1869,6 +1869,7 @@
   "received_from": "Saņemts no",
   "apply_to_invoices": "Piemērot rēķiniem",
   "payment_apply_more_not_shown": "Netiek rādīti visi atvērtie rēķini. Filtrējiet pēc numura, lai atrastu vajadzīgo.",
+  "show_other_invoices": "Rādīt citus rēķinus",
   "cash_flow": "Naudas plūsma",
   "date_cannot_be_earlier_than": "Nevar būt agrāks par: :field",
   "date_must_be_earlier_than": "Jābūt agrākam par: :field",

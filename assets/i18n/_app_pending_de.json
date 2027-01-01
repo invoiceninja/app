@@ -1909,6 +1909,7 @@
   "received_from": "Erhalten von",
   "apply_to_invoices": "Auf Rechnungen anwenden",
   "payment_apply_more_not_shown": "Nicht alle offenen Rechnungen werden angezeigt. Filtern Sie nach Nummer, um eine zu finden.",
+  "show_other_invoices": "Weitere Rechnungen anzeigen",
   "cash_flow": "Cashflow",
   "date_cannot_be_earlier_than": "Darf nicht vor :field liegen",
   "date_must_be_earlier_than": "Muss vor :field liegen",

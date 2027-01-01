@@ -1752,6 +1752,7 @@
   "received_from": "Nhận từ",
   "apply_to_invoices": "Áp dụng cho hóa đơn",
   "payment_apply_more_not_shown": "Không phải mọi hóa đơn chưa thanh toán đều được hiển thị. Lọc theo số để tìm.",
+  "show_other_invoices": "Hiển thị hóa đơn khác",
   "cash_flow": "Dòng tiền",
   "date_cannot_be_earlier_than": "Không được sớm hơn :field",
   "date_must_be_earlier_than": "Phải sớm hơn :field",

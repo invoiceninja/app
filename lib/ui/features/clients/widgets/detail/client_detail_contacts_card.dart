@@ -13,6 +13,7 @@ import 'package:admin/ui/core/detail/portal_link_action.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
 import 'package:admin/ui/core/detail/profile_card_width.dart';
+import 'package:admin/ui/core/detail/record_timestamps.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
 import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/utils/phone_actions.dart';
@@ -240,6 +241,12 @@ Future<void> showClientContactsSheet(
 class _ClientDetailContactsCardState extends State<ClientDetailContactsCard> {
   static const int _inlineLimit = 3;
 
+  /// On a phone three rows and their footer pushed the client's invoices off
+  /// the first screen, as they did a billing document's line items
+  /// (`BillingDocContactsCard`), so past this many only the primary shows.
+  /// Two still both do: hiding one costs a footer as tall as its row.
+  static const int _phoneShowAllUpTo = 2;
+
   bool _expanded = false;
 
   @override
@@ -250,8 +257,14 @@ class _ClientDetailContactsCardState extends State<ClientDetailContactsCard> {
     final all = visibleClientContacts(widget.contacts, company: widget.company);
     if (all.isEmpty) return const SizedBox.shrink();
     final wide = MediaQuery.sizeOf(context).width >= Breakpoints.wide;
-    final showAll = _expanded || all.length <= _inlineLimit;
-    final visible = showAll ? all : all.take(_inlineLimit).toList();
+    final phone = isPhoneRecordLayout(context);
+    final fits = all.length <= (phone ? _phoneShowAllUpTo : _inlineLimit);
+    final visible = _expanded || fits
+        ? all
+        : phone
+        // The primary, wherever it is in the list.
+        ? [all.firstWhere((c) => c.isPrimary, orElse: () => all.first)]
+        : all.take(_inlineLimit).toList();
     final hiddenCount = all.length - visible.length;
 
     return PartyContactsCard(
@@ -270,7 +283,7 @@ class _ClientDetailContactsCardState extends State<ClientDetailContactsCard> {
       // An inline expansion has to be undoable: a client with thirty
       // contacts otherwise stays thirty rows tall until the screen is
       // rebuilt.
-      expanded: _expanded && all.length > _inlineLimit,
+      expanded: _expanded && !fits,
       onShowMore: () {
         if (wide) {
           setState(() => _expanded = true);

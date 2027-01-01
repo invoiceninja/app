@@ -1868,6 +1868,7 @@
   "received_from": "付款方",
   "apply_to_invoices": "应用到账单",
   "payment_apply_more_not_shown": "未显示所有未结账单。请按编号筛选查找。",
+  "show_other_invoices": "显示其他账单",
   "cash_flow": "现金流",
   "date_cannot_be_earlier_than": "不能早于 :field",
   "date_must_be_earlier_than": "必须早于 :field",

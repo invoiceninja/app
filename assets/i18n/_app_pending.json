@@ -168,6 +168,7 @@
   "received_from": "Received from",
   "apply_to_invoices": "Apply to invoices",
   "payment_apply_more_not_shown": "Not every open invoice is shown. Filter by number to find one.",
+  "show_other_invoices": "Show other invoices",
   "auto_bill_queued": "Auto-bill queued",
   "auto_generated": "Auto-generated",
   "availability_booked_hour": ":hours hour booked",

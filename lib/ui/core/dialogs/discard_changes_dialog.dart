@@ -26,7 +26,7 @@ Future<bool> showDiscardChangesDialog(BuildContext context) async {
           child: Text(ctx.tr('keep_editing')),
         ),
         PrimaryDialogAction(
-          variant: DialogActionVariant.tonal,
+          variant: DialogActionVariant.destructive,
           label: ctx.tr('discard'),
           // Destructive: never autofocus it here, and don't advertise Enter —
           // a repeated Enter must not fall on it. Discard needs an explicit tap.

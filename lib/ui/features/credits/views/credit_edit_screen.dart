@@ -149,6 +149,7 @@ class CreditEditScreen extends StatelessWidget {
               isCreate: vm.isCreate,
               isLifecycle: CreditActions.isLifecycle,
               offeredOnCreate: CreditActions.offeredOnCreate,
+              leadsOnCreate: CreditAction.sendEmail,
             ),
           ),
       saveParamFor: (a) => CreditActions.saveParamFor(a as CreditAction),

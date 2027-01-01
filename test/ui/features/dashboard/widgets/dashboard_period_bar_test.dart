@@ -263,7 +263,9 @@ void main() {
         const DashboardPresetRange(DashboardDatePreset.lastQuarter),
       );
       repo.totals.add(totals({'1': 'USD', '3': 'EUR'}));
-      await pumpBar(tester, width: 1400);
+      // Room for the years the windows name from January to March, when last
+      // quarter is last year's, in the test font's em-wide glyphs.
+      await pumpBar(tester, width: 1800);
       await tester.pump(const Duration(milliseconds: 10));
 
       final range = tester.getRect(find.byType(DateRangePickerButton));

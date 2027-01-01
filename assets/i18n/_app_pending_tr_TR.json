@@ -1868,6 +1868,7 @@
   "received_from": "Ödeyen",
   "apply_to_invoices": "Faturalara uygula",
   "payment_apply_more_not_shown": "Tüm açık faturalar gösterilmiyor. Bulmak için numaraya göre filtreleyin.",
+  "show_other_invoices": "Diğer faturaları göster",
   "cash_flow": "Nakit akışı",
   "date_cannot_be_earlier_than": ":field öncesi olamaz",
   "date_must_be_earlier_than": ":field öncesi olmalı",

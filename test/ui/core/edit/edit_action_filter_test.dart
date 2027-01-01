@@ -177,4 +177,16 @@ void main() {
       [_Action.enterPayment, _Action.sendEmail, _Action.archive],
     );
   });
+
+  test('leadsOnCreate goes first, on create only', () {
+    final bar = [_item(_Action.enterPayment), _item(_Action.sendEmail)];
+    Iterable<_Action> kinds({required bool isCreate}) => filterForEditScreen(
+      bar,
+      isCreate: isCreate,
+      isLifecycle: _isLifecycle,
+      leadsOnCreate: _Action.sendEmail,
+    ).map((i) => i.kind);
+    expect(kinds(isCreate: true), [_Action.sendEmail, _Action.enterPayment]);
+    expect(kinds(isCreate: false), [_Action.enterPayment, _Action.sendEmail]);
+  });
 }

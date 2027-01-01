@@ -1868,6 +1868,7 @@
   "received_from": "Přijato od",
   "apply_to_invoices": "Použít na faktury",
   "payment_apply_more_not_shown": "Nejsou zobrazeny všechny otevřené faktury. Konkrétní najdete filtrováním podle čísla.",
+  "show_other_invoices": "Zobrazit další faktury",
   "cash_flow": "Peněžní tok",
   "date_cannot_be_earlier_than": "Nemůže být dříve než :field",
   "date_must_be_earlier_than": "Musí být dříve než :field",

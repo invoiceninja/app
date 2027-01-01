@@ -20,6 +20,16 @@ void main() {
     test('${e.key} passes offeredOnCreate', () {
       final src = File('lib/ui/features/${e.key}').readAsStringSync();
       expect(src, contains('offeredOnCreate: ${e.value}.offeredOnCreate'));
+      // Send Email leads it, where the document has one (a recurring invoice
+      // is sent by its invoices).
+      if (e.value != 'RecurringInvoiceActions') {
+        expect(
+          src,
+          contains(
+            'leadsOnCreate: ${e.value.replaceFirst('Actions', 'Action')}.sendEmail',
+          ),
+        );
+      }
     });
   }
 }

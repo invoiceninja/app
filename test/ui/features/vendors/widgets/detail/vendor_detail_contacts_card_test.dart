@@ -351,6 +351,26 @@ void main() {
     expect(find.text('Show 1 more'), findsOneWidget);
   });
 
+  testWidgets('on a phone the primary alone shows past two', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await pump(tester, [
+      contact(id: 'c1', firstName: 'Contact 1'),
+      contact(id: 'c2', firstName: 'Contact 2'),
+      contact(id: 'c3', firstName: 'Main', isPrimary: true),
+    ]);
+    expect(find.text('Main'), findsOneWidget);
+    expect(find.text('Contact 1'), findsNothing);
+
+    await tester.tap(find.text('Show 2 more'));
+    await tester.pump();
+    expect(find.text('Contact 1'), findsOneWidget);
+    await tester.tap(find.text('Show less'));
+    await tester.pump();
+    expect(find.text('Contact 1'), findsNothing);
+  });
+
   // ─────────── the redesigned card ───────────
 
   testWidgets('no local time on a vendor — it has no timezone of its own', (

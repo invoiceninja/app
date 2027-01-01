@@ -1855,6 +1855,7 @@
   "received_from": "Primit de la",
   "apply_to_invoices": "Aplicați la facturi",
   "payment_apply_more_not_shown": "Nu sunt afișate toate facturile deschise. Filtrați după număr pentru a găsi una.",
+  "show_other_invoices": "Afișați celelalte facturi",
   "cash_flow": "Flux de numerar",
   "date_cannot_be_earlier_than": "Nu poate fi înainte de :field",
   "date_must_be_earlier_than": "Trebuie să fie înainte de :field",

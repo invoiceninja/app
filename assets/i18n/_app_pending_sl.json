@@ -1868,6 +1868,7 @@
   "received_from": "Prejeto od",
   "apply_to_invoices": "Uporabi za račune",
   "payment_apply_more_not_shown": "Niso prikazani vsi odprti računi. Filtrirajte po številki, da poiščete želenega.",
+  "show_other_invoices": "Prikaži druge račune",
   "cash_flow": "Denarni tok",
   "date_cannot_be_earlier_than": "Ne sme biti prej kot :field",
   "date_must_be_earlier_than": "Mora biti prej kot :field",

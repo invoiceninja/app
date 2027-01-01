@@ -1868,6 +1868,7 @@
   "received_from": "ໄດ້ຮັບຈາກ",
   "apply_to_invoices": "ນຳໃຊ້ກັບໃບເກັບເງິນ",
   "payment_apply_more_not_shown": "ບໍ່ໄດ້ສະແດງໃບເກັບເງິນທີ່ຍັງເປີດທັງໝົດ. ກັ່ນຕອງຕາມເລກເພື່ອຊອກຫາ.",
+  "show_other_invoices": "ສະແດງໃບແຈ້ງໜີ້ອື່ນ",
   "cash_flow": "ກະແສເງິນສົດ",
   "date_cannot_be_earlier_than": "ບໍ່ສາມາດກ່ອນ :field ໄດ້",
   "date_must_be_earlier_than": "ຕ້ອງກ່ອນ :field",

@@ -1822,6 +1822,7 @@
   "received_from": "Gauta iš",
   "apply_to_invoices": "Taikyti sąskaitoms",
   "payment_apply_more_not_shown": "Rodomos ne visos atviros sąskaitos. Filtruokite pagal numerį, kad rastumėte reikiamą.",
+  "show_other_invoices": "Rodyti kitas sąskaitas",
   "cash_flow": "Pinigų srautai",
   "date_cannot_be_earlier_than": "Negali būti ankstesnė nei: :field",
   "date_must_be_earlier_than": "Turi būti ankstesnė nei: :field",

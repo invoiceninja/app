@@ -1784,6 +1784,7 @@
   "received_from": "Rebut de",
   "apply_to_invoices": "Aplica a factures",
   "payment_apply_more_not_shown": "No es mostren totes les factures obertes. Filtreu per número per trobar-ne una.",
+  "show_other_invoices": "Mostra les altres factures",
   "cash_flow": "Flux de caixa",
   "date_cannot_be_earlier_than": "No pot ser anterior a :field",
   "date_must_be_earlier_than": "Ha de ser anterior a :field",

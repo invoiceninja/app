@@ -521,7 +521,7 @@ void main() {
   testWidgets('"+N more" still fires, and its sheet is filtered too', (
     tester,
   ) async {
-    // 5 contacts, one blank → 4 real → 3 inline + "+1 more".
+    // 5 contacts, one blank → 4 real → on a phone 1 inline + "Show 3 more".
     //
     // The card picks its overflow presentation from `MediaQuery.sizeOf` (it
     // has to — the grid above it uses `IntrinsicHeight`, which `LayoutBuilder`
@@ -542,7 +542,7 @@ void main() {
 
     // The sheet re-renders the title, so two "Contacts" prove it opened. Don't
     // scope by `BottomSheet` — `showModalBottomSheet` doesn't put one in the
-    // tree here. Person 4 exists only in the sheet (the card caps at 3).
+    // tree here. Person 4 exists only in the sheet.
     expect(find.text('Contacts'), findsNWidgets(2));
     expect(
       find.text('Person 4'),
@@ -550,6 +550,35 @@ void main() {
       reason: 'the sheet lists every real contact',
     );
     expect(find.text('(no name)'), findsNothing, reason: 'card or sheet');
+  });
+
+  group('on a phone', () {
+    void phone(WidgetTester tester) {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+    }
+
+    testWidgets('three or more: the primary alone, then "Show N more"', (
+      tester,
+    ) async {
+      phone(tester);
+      await pump(tester, [
+        ...people(2),
+        contact(id: 'p', firstName: 'Main', lastName: 'One', isPrimary: true),
+      ]);
+      expect(find.text('Main One'), findsOneWidget);
+      expect(find.text('Person 1'), findsNothing);
+      expect(find.text('Show 2 more'), findsOneWidget);
+    });
+
+    testWidgets('two both show', (tester) async {
+      phone(tester);
+      await pump(tester, people(2));
+      expect(find.text('Person 1'), findsOneWidget);
+      expect(find.text('Person 2'), findsOneWidget);
+      expect(find.textContaining('more'), findsNothing);
+    });
   });
 
   // ─────────── the redesigned card: header, time, Add, phones ───────────

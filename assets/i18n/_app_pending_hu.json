@@ -1822,6 +1822,7 @@
   "received_from": "Befizető",
   "apply_to_invoices": "Alkalmazás a számlákra",
   "payment_apply_more_not_shown": "Nem minden nyitott számla látható. Szűrjön szám szerint a kereséshez.",
+  "show_other_invoices": "További számlák megjelenítése",
   "cash_flow": "Pénzforgalom",
   "date_cannot_be_earlier_than": "Nem lehet korábbi, mint: :field",
   "date_must_be_earlier_than": "Korábbinak kell lennie, mint: :field",

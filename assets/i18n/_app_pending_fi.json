@@ -1785,6 +1785,7 @@
   "received_from": "Maksaja",
   "apply_to_invoices": "Kohdista laskuille",
   "payment_apply_more_not_shown": "Kaikkia avoimia laskuja ei näytetä. Löydät laskun suodattamalla numeron mukaan.",
+  "show_other_invoices": "Näytä muut laskut",
   "cash_flow": "Kassavirta",
   "date_cannot_be_earlier_than": "Ei voi olla aiempi kuin :field",
   "date_must_be_earlier_than": "Täytyy olla aiempi kuin :field",

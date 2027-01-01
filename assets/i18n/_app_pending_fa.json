@@ -1869,6 +1869,7 @@
   "received_from": "دریافت‌شده از",
   "apply_to_invoices": "اعمال روی فاکتورها",
   "payment_apply_more_not_shown": "همه فاکتورهای باز نمایش داده نمی‌شوند. برای یافتن یکی، بر اساس شماره فیلتر کنید.",
+  "show_other_invoices": "نمایش فاکتورهای دیگر",
   "cash_flow": "جریان نقدی",
   "date_cannot_be_earlier_than": "نمی‌تواند زودتر از :field باشد",
   "date_must_be_earlier_than": "باید زودتر از :field باشد",

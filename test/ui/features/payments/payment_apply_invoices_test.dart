@@ -404,6 +404,74 @@ void main() {
       );
     });
 
+    group('begun from an invoice', () {
+      Payment staged() => emptyPayment().copyWith(
+        clientId: 'c1',
+        paymentables: [_inv('i2', 250)],
+      );
+      final showOthers = find.byKey(
+        const ValueKey('payment-show-other-invoices'),
+      );
+
+      testWidgets('only that invoice shows; the others are one tap away', (
+        tester,
+      ) async {
+        final vm = newVm(staged: staged());
+        await pump(tester, vm, _FakeInvoices(open));
+        expect(find.text('#I2'), findsOneWidget);
+        expect(find.text('#I1'), findsNothing);
+        expect(find.text('#I3'), findsNothing);
+        // Nothing to select all of, and nothing to spread the amount over.
+        expect(find.byType(Checkbox), findsOneWidget);
+        expect(find.text('Auto-apply oldest'), findsNothing);
+        expect(find.text('Show other invoices (2)'), findsOneWidget);
+
+        await tester.tap(showOthers);
+        await tester.pumpAndSettle();
+        expect(find.text('#I1'), findsOneWidget);
+        expect(find.text('#I3'), findsOneWidget);
+        expect(find.byType(Checkbox), findsNWidgets(4));
+        expect(find.text('Auto-apply oldest'), findsOneWidget);
+        expect(showOthers, findsNothing);
+        // Showing them applies nothing.
+        expect(vm.draft.paymentables.map((p) => p.invoiceId), ['i2']);
+      });
+
+      testWidgets('its row stays when it is unticked', (tester) async {
+        final vm = newVm(staged: staged());
+        await pump(tester, vm, _FakeInvoices(open));
+        await tester.tap(find.byType(Checkbox));
+        await tester.pumpAndSettle();
+        expect(vm.draft.paymentables, isEmpty);
+        expect(find.text('#I2'), findsOneWidget);
+        expect(showOthers, findsOneWidget);
+      });
+
+      testWidgets('no button when the client owes nothing else', (
+        tester,
+      ) async {
+        final vm = newVm(staged: staged());
+        await pump(tester, vm, _FakeInvoices([open[1]]));
+        expect(find.text('#I2'), findsOneWidget);
+        expect(showOthers, findsNothing);
+      });
+
+      // The device may hold one of forty: a number there would be wrong.
+      testWidgets('no count while some are only on the server', (tester) async {
+        final vm = newVm(staged: staged());
+        await pump(
+          tester,
+          vm,
+          _FakeInvoices(open, fetch: UnpaidInvoicesFetch.incomplete),
+        );
+        expect(find.text('Show other invoices'), findsOneWidget);
+        expect(find.widgetWithText(TextField, 'Filter'), findsNothing);
+        await tester.tap(showOthers);
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(TextField, 'Filter'), findsOneWidget);
+      });
+    });
+
     testWidgets('Select All ticks every row, then clears them', (tester) async {
       final vm = newVm();
       await pump(tester, vm, _FakeInvoices(open));

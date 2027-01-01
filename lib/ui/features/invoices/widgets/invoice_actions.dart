@@ -456,7 +456,9 @@ class InvoiceActions {
       ),
       EntityActionItem(
         kind: InvoiceAction.markPaid,
-        icon: Icons.payments_outlined,
+        // The ticked one the list's bulk bar has, not Enter Payment's: the two
+        // are tiles side by side.
+        icon: Icons.price_check_outlined,
         label: context.tr('mark_paid'),
         enabled: canMarkPaid && !isLocked,
         onTap: () => onTap(InvoiceAction.markPaid),

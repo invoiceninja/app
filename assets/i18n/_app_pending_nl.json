@@ -1868,6 +1868,7 @@
   "received_from": "Ontvangen van",
   "apply_to_invoices": "Toepassen op facturen",
   "payment_apply_more_not_shown": "Niet alle openstaande facturen worden getoond. Filter op nummer om er een te vinden.",
+  "show_other_invoices": "Andere facturen tonen",
   "cash_flow": "Kasstroom",
   "date_cannot_be_earlier_than": "Mag niet eerder zijn dan :field",
   "date_must_be_earlier_than": "Moet eerder zijn dan :field",

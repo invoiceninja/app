@@ -1868,6 +1868,7 @@
   "received_from": "ได้รับจาก",
   "apply_to_invoices": "ใช้กับใบแจ้งหนี้",
   "payment_apply_more_not_shown": "ไม่ได้แสดงใบแจ้งหนี้ที่ค้างอยู่ทั้งหมด กรองตามหมายเลขเพื่อค้นหา",
+  "show_other_invoices": "แสดงใบแจ้งหนี้อื่น",
   "cash_flow": "กระแสเงินสด",
   "date_cannot_be_earlier_than": "ต้องไม่เร็วกว่า :field",
   "date_must_be_earlier_than": "ต้องเร็วกว่า :field",

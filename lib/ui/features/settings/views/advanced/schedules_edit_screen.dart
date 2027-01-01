@@ -414,12 +414,16 @@ class _TemplateDisplayField extends StatelessWidget {
         content: Text(dialogContext.tr('discard_changes_warning')),
         actions: [
           OutlinedButton(
+            autofocus: true,
             style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(dialogContext.tr('keep_editing')),
           ),
           PrimaryDialogAction(
+            variant: DialogActionVariant.destructive,
             label: dialogContext.tr('discard'),
+            autofocus: false,
+            showEnterHint: false,
             onPressed: () => Navigator.of(dialogContext).pop(true),
           ),
         ],

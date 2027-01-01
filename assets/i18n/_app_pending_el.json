@@ -1784,6 +1784,7 @@
   "received_from": "Ελήφθη από",
   "apply_to_invoices": "Εφαρμογή σε τιμολόγια",
   "payment_apply_more_not_shown": "Δεν εμφανίζονται όλα τα ανοιχτά τιμολόγια. Φιλτράρετε με βάση τον αριθμό για να βρείτε κάποιο.",
+  "show_other_invoices": "Εμφάνιση άλλων τιμολογίων",
   "cash_flow": "Ταμειακές ροές",
   "date_cannot_be_earlier_than": "Δεν μπορεί να είναι πριν από :field",
   "date_must_be_earlier_than": "Πρέπει να είναι πριν από :field",

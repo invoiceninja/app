@@ -1784,6 +1784,7 @@
   "received_from": "Primljeno od",
   "apply_to_invoices": "Primijeni na račune",
   "payment_apply_more_not_shown": "Nisu prikazani svi otvoreni računi. Filtrirajte po broju da biste pronašli račun.",
+  "show_other_invoices": "Prikaži ostale račune",
   "cash_flow": "Novčani tok",
   "date_cannot_be_earlier_than": "Ne može biti prije: :field",
   "date_must_be_earlier_than": "Mora biti prije: :field",

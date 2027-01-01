@@ -1784,6 +1784,7 @@
   "received_from": "Ontvang van",
   "apply_to_invoices": "Pas toe op fakture",
   "payment_apply_more_not_shown": "Nie elke oop faktuur word gewys nie. Filtreer op nommer om een te vind.",
+  "show_other_invoices": "Wys ander fakture",
   "cash_flow": "Kontantvloei",
   "date_cannot_be_earlier_than": "Kan nie vroeër as :field wees nie",
   "date_must_be_earlier_than": "Moet vroeër as :field wees",

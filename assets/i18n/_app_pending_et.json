@@ -1784,6 +1784,7 @@
   "received_from": "Maksja",
   "apply_to_invoices": "Rakenda arvetele",
   "payment_apply_more_not_shown": "Kõiki avatud arveid ei kuvata. Kindla arve leidmiseks filtreerige numbri järgi.",
+  "show_other_invoices": "Näita teisi arveid",
   "cash_flow": "Rahavoog",
   "date_cannot_be_earlier_than": "Ei tohi olla varasem kui :field",
   "date_must_be_earlier_than": "Peab olema varasem kui :field",

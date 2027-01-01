@@ -83,4 +83,40 @@ void main() {
     await dropAt(tester, at);
     expect(got, ['dialog']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  group('the idle hint', () {
+    Widget hinted([String? key]) => app(
+      FileDropZone(
+        allowedExtensions: const ['png'],
+        idleLabelKey: key,
+        onFiles: (_) async {},
+      ),
+    );
+
+    // Nothing can be dropped or clicked on a phone.
+    testWidgets(
+      'asks for a file on touch, never for a drop',
+      (tester) async {
+        for (final key in [null, ...FileDropZone.dropWorded]) {
+          await tester.pumpWidget(hinted(key));
+          expect(
+            find.text('setup_choose_file'),
+            findsOneWidget,
+            reason: '$key',
+          );
+        }
+        await tester.pumpWidget(hinted('company_backup_file'));
+        expect(find.text('company_backup_file'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
+
+    testWidgets('asks for a drop on desktop', (tester) async {
+      await tester.pumpWidget(hinted());
+      expect(find.text('dropzone_default_message'), findsOneWidget);
+    }, variant: TargetPlatformVariant.desktop());
+  });
 }

@@ -1785,6 +1785,7 @@
   "received_from": "Diterima dari",
   "apply_to_invoices": "Terapkan ke faktur",
   "payment_apply_more_not_shown": "Tidak semua faktur terbuka ditampilkan. Saring berdasarkan nomor untuk menemukannya.",
+  "show_other_invoices": "Tampilkan faktur lain",
   "cash_flow": "Arus kas",
   "date_cannot_be_earlier_than": "Tidak boleh lebih awal dari :field",
   "date_must_be_earlier_than": "Harus lebih awal dari :field",

@@ -1868,6 +1868,7 @@
   "received_from": "受取元",
   "apply_to_invoices": "請求書に適用",
   "payment_apply_more_not_shown": "未払いの請求書がすべて表示されているわけではありません。番号で絞り込んで検索してください。",
+  "show_other_invoices": "他の請求書を表示",
   "cash_flow": "キャッシュフロー",
   "date_cannot_be_earlier_than": ":field より前にはできません",
   "date_must_be_earlier_than": ":field より前である必要があります",

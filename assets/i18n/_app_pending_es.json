@@ -1868,6 +1868,7 @@
   "received_from": "Recibido de",
   "apply_to_invoices": "Aplicar a facturas",
   "payment_apply_more_not_shown": "No se muestran todas las facturas abiertas. Filtre por número para encontrar una.",
+  "show_other_invoices": "Mostrar otras facturas",
   "cash_flow": "Flujo de caja",
   "date_cannot_be_earlier_than": "No puede ser anterior a :field",
   "date_must_be_earlier_than": "Debe ser anterior a :field",

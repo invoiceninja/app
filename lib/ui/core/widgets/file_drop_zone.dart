@@ -120,8 +120,19 @@ class FileDropZone extends StatefulWidget {
   final bool enabled;
 
   /// Localization key for the idle hint; defaults to `dropzone_default_message`
-  /// ("Drop files or click to upload").
+  /// ("Drop files or click to upload"). On touch there is nothing to drop and
+  /// nothing to click, so both the default and a hint that talks of dropping
+  /// ([dropWorded]) read "Choose a File".
   final String? idleLabelKey;
+
+  /// The idle hints that ask for a drop.
+  @visibleForTesting
+  static const Set<String> dropWorded = {
+    'dropzone_default_message',
+    'drop_your_logo_here',
+    'drag_and_drop_to_add',
+    'setup_drop_logo',
+  };
 
   /// Offer Camera and Photos beside Files on a native phone or tablet
   /// ([Env.isMobile]); ignored everywhere else. For the document surfaces —
@@ -345,8 +356,11 @@ class _FileDropZoneState extends State<FileDropZone> {
     if (widget.allowPhotos && Env.isMobile) return _photoTiles(context);
     final tokens = context.inTheme;
     final over = _dragOver && widget.enabled;
+    final idleKey = widget.idleLabelKey ?? 'dropzone_default_message';
     final idleLabel = context.tr(
-      widget.idleLabelKey ?? 'dropzone_default_message',
+      Env.isTouchPrimary && FileDropZone.dropWorded.contains(idleKey)
+          ? 'setup_choose_file'
+          : idleKey,
     );
     final activeLabel = context.tr(
       widget.allowMultiple ? 'drop_files_here' : 'drop_file_here',

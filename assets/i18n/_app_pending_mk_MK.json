@@ -1868,6 +1868,7 @@
   "received_from": "Примено од",
   "apply_to_invoices": "Примени на фактури",
   "payment_apply_more_not_shown": "Не се прикажани сите отворени фактури. Филтрирајте по број за да најдете една.",
+  "show_other_invoices": "Прикажи други фактури",
   "cash_flow": "Паричен тек",
   "date_cannot_be_earlier_than": "Не може да биде пред: :field",
   "date_must_be_earlier_than": "Мора да биде пред: :field",

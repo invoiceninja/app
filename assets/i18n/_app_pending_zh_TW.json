@@ -1784,6 +1784,7 @@
   "received_from": "付款人",
   "apply_to_invoices": "套用至發票",
   "payment_apply_more_not_shown": "未顯示所有未結發票。請依號碼篩選以尋找。",
+  "show_other_invoices": "顯示其他發票",
   "cash_flow": "現金流",
   "date_cannot_be_earlier_than": "不能早於 :field",
   "date_must_be_earlier_than": "必須早於 :field",

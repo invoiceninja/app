@@ -1783,6 +1783,7 @@
   "received_from": "התקבל מאת",
   "apply_to_invoices": "החל על חשבוניות",
   "payment_apply_more_not_shown": "לא כל החשבוניות הפתוחות מוצגות. סנן לפי מספר כדי למצוא אחת.",
+  "show_other_invoices": "הצגת חשבוניות אחרות",
   "cash_flow": "תזרים מזומנים",
   "date_cannot_be_earlier_than": "לא יכול להיות לפני :field",
   "date_must_be_earlier_than": "חייב להיות לפני :field",

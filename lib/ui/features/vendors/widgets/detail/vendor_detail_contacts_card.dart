@@ -8,6 +8,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/portal_link_action.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
+import 'package:admin/ui/core/detail/record_timestamps.dart';
 import 'package:admin/ui/core/utils/mail_actions.dart';
 import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/utils/phone_actions.dart';
@@ -15,8 +16,8 @@ import 'package:admin/ui/core/widgets/party_contact_row.dart';
 import 'package:admin/ui/core/widgets/phone_number_value.dart';
 
 /// "Contacts" card on the vendor record screen (`PartyContactsCard`): every
-/// contact worth showing, the first three inline and the rest behind "Show N
-/// more".
+/// contact worth showing, the first three inline (on a phone the primary alone,
+/// past two) and the rest behind "Show N more".
 ///
 /// **No local time.** A vendor has no settings cascade of its own, so the
 /// only timezone there is to show is the company's — the user's own clock,
@@ -123,6 +124,12 @@ bool _hasLabelledCustomValue(VendorContact contact, Company? company) {
 class _VendorDetailContactsCardState extends State<VendorDetailContactsCard> {
   static const int _inlineLimit = 3;
 
+  /// On a phone three rows and their footer pushed the vendor's expenses off
+  /// the first screen, as they did a billing document's line items
+  /// (`BillingDocContactsCard`), so past this many only the primary shows.
+  /// Two still both do: hiding one costs a footer as tall as its row.
+  static const int _phoneShowAllUpTo = 2;
+
   bool _expanded = false;
 
   @override
@@ -132,8 +139,14 @@ class _VendorDetailContactsCardState extends State<VendorDetailContactsCard> {
     // the same bug as the blank row itself.
     final all = visibleVendorContacts(widget.contacts, company: widget.company);
     if (all.isEmpty) return const SizedBox.shrink();
-    final showAll = _expanded || all.length <= _inlineLimit;
-    final visible = showAll ? all : all.take(_inlineLimit).toList();
+    final phone = isPhoneRecordLayout(context);
+    final fits = all.length <= (phone ? _phoneShowAllUpTo : _inlineLimit);
+    final visible = _expanded || fits
+        ? all
+        : phone
+        // The primary, wherever it is in the list.
+        ? [all.firstWhere((c) => c.isPrimary, orElse: () => all.first)]
+        : all.take(_inlineLimit).toList();
     final hiddenCount = all.length - visible.length;
     // "Primary" only says something beside another contact.
     final labelPrimary = all.length >= 2;
@@ -160,7 +173,7 @@ class _VendorDetailContactsCardState extends State<VendorDetailContactsCard> {
       hiddenCount: hiddenCount,
       // An expansion has to be undoable: a vendor with thirty contacts
       // otherwise stays thirty rows tall until the screen is rebuilt.
-      expanded: _expanded && all.length > _inlineLimit,
+      expanded: _expanded && !fits,
       onShowMore: () => setState(() => _expanded = true),
       onShowLess: () => setState(() => _expanded = false),
     );

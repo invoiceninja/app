@@ -1783,6 +1783,7 @@
   "received_from": "បានទទួលពី",
   "apply_to_invoices": "អនុវត្តទៅវិក្កយបត្រ",
   "payment_apply_more_not_shown": "មិនមែនវិក្កយបត្រដែលនៅបើកទាំងអស់ត្រូវបានបង្ហាញទេ។ ត្រងតាមលេខដើម្បីស្វែងរក។",
+  "show_other_invoices": "បង្ហាញវិក្កយបត្រផ្សេងទៀត",
   "cash_flow": "លំហូរសាច់ប្រាក់",
   "date_cannot_be_earlier_than": "មិនអាចមុន :field បានទេ",
   "date_must_be_earlier_than": "ត្រូវតែមុន :field",

@@ -12,6 +12,7 @@ import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/repositories/invoice_repository.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
@@ -44,6 +45,11 @@ const double _kTableColumnsMinWidth = 480;
 /// says so, offers a filter that also searches the server, and Auto-apply
 /// waits for an oldest-first fetch — "oldest" read from a page of the newest
 /// would be a guess.
+///
+/// **A payment begun from an invoice shows that invoice alone**, and "Show
+/// other invoices" under it: the user already said which one is being paid,
+/// and the client's others pushed the amount, date and type off a phone's
+/// screen. One begun from a client lists them all.
 ///
 /// Rows the payment already allocates always show, even an invoice the
 /// open-invoice rule would leave out (archived since, or not cached).
@@ -78,6 +84,11 @@ class _PaymentApplyInvoicesSectionState
   Stream<List<Invoice>>? _unpaid;
   final Map<String, Stream<Invoice?>> _missing = {};
 
+  /// The invoices the payment was begun from, while only they are listed;
+  /// null once every open one is. Kept apart from the ticks, so unticking the
+  /// one on screen doesn't take its row away.
+  Set<String>? _begunFrom;
+
   /// The unpaid fetch's answer; null while it is in flight.
   UnpaidInvoicesFetch? _fetched;
   bool _draftsHaveMore = false;
@@ -106,6 +117,8 @@ class _PaymentApplyInvoicesSectionState
 
   void _bind(String clientId) {
     if (clientId == _clientId) return;
+    final begunFrom = _allocatedIds;
+    _begunFrom = begunFrom.isEmpty ? null : begunFrom;
     _clientId = clientId;
     _fetched = null;
     _draftsHaveMore = false;
@@ -246,8 +259,16 @@ class _PaymentApplyInvoicesSectionState
     };
     if (held.isNotEmpty) vm.noteInvoiceOpenAmounts(held);
 
+    final begunFrom = _begunFrom;
+    bool listed(Invoice i) =>
+        begunFrom == null ||
+        begunFrom.contains(i.id) ||
+        allocations.containsKey(i.id);
+    final others = invoices.where((i) => !listed(i)).length;
     final words = foldedSearchWords(_filter.text);
-    final visible = words.isEmpty
+    final visible = begunFrom != null
+        ? invoices.where(listed).toList()
+        : words.isEmpty
         ? invoices
         : [
             for (final i in invoices)
@@ -259,7 +280,8 @@ class _PaymentApplyInvoicesSectionState
     final incomplete =
         _fetched == UnpaidInvoicesFetch.incomplete || _draftsHaveMore;
     final showFilter =
-        incomplete || invoices.length > kInvoiceChecklistFilterThreshold;
+        begunFrom == null &&
+        (incomplete || invoices.length > kInvoiceChecklistFilterThreshold);
     final canAutoApply =
         (_complete || _oldestLoaded) &&
         vm.draft.amount > Decimal.zero &&
@@ -294,7 +316,9 @@ class _PaymentApplyInvoicesSectionState
                       ),
                     ),
                   ),
-                  if (_complete || _oldestLoaded)
+                  // It spreads the amount over every open invoice, so it is
+                  // offered where they are listed.
+                  if (begunFrom == null && (_complete || _oldestLoaded))
                     TextButton.icon(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(64, 40),
@@ -324,7 +348,7 @@ class _PaymentApplyInvoicesSectionState
                 ),
                 const SizedBox(height: 8),
               ],
-              if (incomplete) ...[
+              if (incomplete && begunFrom == null) ...[
                 Text(
                   context.tr('payment_apply_more_not_shown'),
                   style: TextStyle(color: tokens.ink3, fontSize: 12),
@@ -339,12 +363,15 @@ class _PaymentApplyInvoicesSectionState
               else ...[
                 _HeaderRow(
                   columns: columns,
+                  selectable: begunFrom == null,
                   value: _selectAllState(visible, allocations),
                   onChanged: visible.isEmpty
                       ? null
                       : () => _toggleAll(visible, targets),
                 ),
                 Divider(height: 1, color: tokens.border),
+                // A ticked first row's amount box would touch the line.
+                const SizedBox(height: InSpacing.xs),
                 for (final i in visible)
                   _InvoiceRow(
                     key: ValueKey('payment_apply_${i.id}'),
@@ -382,6 +409,22 @@ class _PaymentApplyInvoicesSectionState
                           false,
                       onToggle: (on) => _toggle(id, on, targets),
                       onAmount: (amount) => _setAmount(id, amount),
+                    ),
+                  ),
+                if (begunFrom != null && (others > 0 || incomplete))
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FieldActionButton(
+                      key: const ValueKey('payment-show-other-invoices'),
+                      icon: Icons.expand_more,
+                      // A count only once the server has said these are all:
+                      // until then it would be the count of what this device
+                      // has.
+                      label: [
+                        context.tr('show_other_invoices'),
+                        if (_complete) '($others)',
+                      ].join(' '),
+                      onPressed: () => setState(() => _begunFrom = null),
                     ),
                   ),
               ],
@@ -636,11 +679,15 @@ List<Paymentable> autoApplyOldestFirst({
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
     required this.columns,
+    required this.selectable,
     required this.value,
     required this.onChanged,
   });
 
   final bool columns;
+
+  /// Whether it carries Select All; the captions alone otherwise.
+  final bool selectable;
   final bool? value;
   final VoidCallback? onChanged;
 
@@ -651,17 +698,20 @@ class _HeaderRow extends StatelessWidget {
       color: context.inTheme.ink3,
       fontWeight: FontWeight.w500,
     );
-    return Row(
+    final row = Row(
       children: [
-        Checkbox(
-          tristate: true,
-          value: value,
-          semanticLabel: context.tr('select_all'),
-          onChanged: onChanged == null ? null : (_) => onChanged!(),
-        ),
+        if (selectable)
+          Checkbox(
+            tristate: true,
+            value: value,
+            semanticLabel: context.tr('select_all'),
+            onChanged: onChanged == null ? null : (_) => onChanged!(),
+          ),
         Expanded(
           child: Text(
-            columns ? context.tr('invoice') : context.tr('select_all'),
+            columns || !selectable
+                ? context.tr('invoice')
+                : context.tr('select_all'),
             style: style,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -694,6 +744,13 @@ class _HeaderRow extends StatelessWidget {
         ),
       ],
     );
+    // The checkbox gives the row its height; the captions alone need some.
+    return selectable
+        ? row
+        : Padding(
+            padding: const EdgeInsets.only(bottom: InSpacing.xs),
+            child: row,
+          );
   }
 }
 

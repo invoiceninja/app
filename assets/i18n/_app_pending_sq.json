@@ -1868,6 +1868,7 @@
   "received_from": "Marrë nga",
   "apply_to_invoices": "Apliko te faturat",
   "payment_apply_more_not_shown": "Nuk shfaqen të gjitha faturat e hapura. Filtroni sipas numrit për të gjetur një.",
+  "show_other_invoices": "Shfaq faturat e tjera",
   "cash_flow": "Fluksi i parasë",
   "date_cannot_be_earlier_than": "Nuk mund të jetë më herët se :field",
   "date_must_be_earlier_than": "Duhet të jetë më herët se :field",

@@ -1868,6 +1868,7 @@
   "received_from": "Получено от",
   "apply_to_invoices": "Применить к счетам",
   "payment_apply_more_not_shown": "Показаны не все открытые счета. Отфильтруйте по номеру, чтобы найти нужный.",
+  "show_other_invoices": "Показать другие счета",
   "cash_flow": "Денежный поток",
   "date_cannot_be_earlier_than": "Не может быть раньше, чем :field",
   "date_must_be_earlier_than": "Должно быть раньше, чем :field",

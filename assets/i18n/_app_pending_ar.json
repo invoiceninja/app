@@ -1783,6 +1783,7 @@
   "received_from": "مستلم من",
   "apply_to_invoices": "تطبيق على الفواتير",
   "payment_apply_more_not_shown": "لا يتم عرض كل الفواتير المفتوحة. صفِّ حسب الرقم للعثور على فاتورة.",
+  "show_other_invoices": "عرض الفواتير الأخرى",
   "cash_flow": "التدفق النقدي",
   "date_cannot_be_earlier_than": "لا يمكن أن يكون قبل :field",
   "date_must_be_earlier_than": "يجب أن يكون قبل :field",
