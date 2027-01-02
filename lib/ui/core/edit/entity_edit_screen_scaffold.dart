@@ -28,6 +28,7 @@ import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/sync/failed_record_label.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
+import 'package:admin/ui/core/utils/in_front.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -360,6 +361,21 @@ class EntityEditScreenScaffold<T, VM extends GenericEditViewModel<T>>
   @override
   State<EntityEditScreenScaffold<T, VM>> createState() =>
       _EntityEditScreenScaffoldState<T, VM>();
+}
+
+/// One wait for an editor's form to be free ([_EntityEditScreenScaffoldState.
+/// _whenFormIsFree]).
+class _FormWait {
+  VoidCallback? listener;
+  Timer? timer;
+
+  /// Something covered the form when this was last asked.
+  bool covered = false;
+
+  void cancel() {
+    timer?.cancel();
+    if (listener case final l?) FocusManager.instance.removeListener(l);
+  }
 }
 
 class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
@@ -876,6 +892,10 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         identical(EntityEditScreenScaffold._failureOwners[id], _failureOwner)) {
       EntityEditScreenScaffold._failureOwners.remove(id);
     }
+    for (final wait in _formWaits) {
+      wait.cancel();
+    }
+    _formWaits.clear();
     _formFocus.dispose();
     // Before the view model goes: a form still holding changes writes them
     // one last time and leaves them as a draft nobody closed.
@@ -1336,20 +1356,69 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
     skipTraversal: true,
     canRequestFocus: false,
   );
-  VoidCallback? _onFormBlur;
 
-  /// Runs [then] once, the next time focus leaves the form.
-  void _awaitFormBlur(Future<void> Function() then) {
-    if (_onFormBlur != null) return;
-    void listener() {
-      if (_formFocus.hasFocus) return;
-      _formFocus.removeListener(listener);
-      _onFormBlur = null;
-      if (mounted) unawaited(then());
+  /// A dialog, sheet or page is open over this editor, in its own navigator
+  /// or in the app's: a date's calendar, Add Items. It has taken the focus
+  /// from the form, and its answer goes to the form that opened it. Not so in
+  /// a branch the user has left, which nothing covers.
+  bool _covered() =>
+      TickerMode.valuesOf(context).enabled && !isInFront(context);
+
+  /// How long the form is left alone once what covered it has closed: the
+  /// answer may be worked on before it is put in (Add Items reads the tasks'
+  /// dates first).
+  static const _kAnswerTime = Duration(milliseconds: 500);
+
+  final Set<_FormWait> _formWaits = {};
+
+  /// Runs [then] once the form can be rebuilt without taking anything from
+  /// under the user's hands: nothing covers it and, with [blurred], focus has
+  /// left it. Asked each time the focus moves, which a dialog's opening and
+  /// closing both do.
+  void _whenFormIsFree({required bool blurred, required VoidCallback then}) {
+    final wait = _FormWait();
+    void ask() {
+      if (!mounted) return;
+      if (_covered()) {
+        wait.covered = true;
+        wait.timer?.cancel();
+        return;
+      }
+      // From its closing, whatever has the focus: a form at rest gets it back
+      // at once (`FocusOwnerKeeper`), so a blur is over before this is.
+      if (wait.covered) {
+        wait.covered = false;
+        wait.timer?.cancel();
+        wait.timer = Timer(_kAnswerTime, ask);
+        return;
+      }
+      if (wait.timer?.isActive ?? false) return;
+      if (blurred && _formFocus.hasFocus) return;
+      wait.cancel();
+      _formWaits.remove(wait);
+      then();
     }
 
-    _onFormBlur = listener;
-    _formFocus.addListener(listener);
+    wait.listener = ask;
+    _formWaits.add(wait);
+    FocusManager.instance.addListener(ask);
+    if (_covered()) wait.covered = true;
+  }
+
+  bool _awaitingBlur = false;
+
+  /// Runs [then] once, the next time focus leaves the form for something
+  /// other than a dialog over it.
+  void _awaitFormBlur(Future<void> Function() then) {
+    if (_awaitingBlur) return;
+    _awaitingBlur = true;
+    _whenFormIsFree(
+      blurred: true,
+      then: () {
+        _awaitingBlur = false;
+        unawaited(then());
+      },
+    );
   }
 
   /// The time a record was saved, on its way to the editor this one moves to:
@@ -1386,7 +1455,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
   /// in-memory stream), each time a one-shot `id_remap` read — not a Drift
   /// watch, whose timers a widget test cannot settle.
   ///
-  /// Only while the editor is on screen ([_onStage]): `go` from a branch the
+  /// Only while the editor's branch is shown: `go` from a branch the
   /// user has left switched back to it, so a create landing minutes later
   /// pulled the user out of Clients into the invoice they had saved. Out of
   /// sight, the move waits until the editor is shown again.
@@ -1410,14 +1479,15 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
       final vm = _vm;
       if (!mounted || vm == null) return;
       if (vm.isDirty || vm.isSaving) return;
-      if (!_onStage()) {
+      if (!TickerMode.valuesOf(context).enabled) {
         _landedSwapWaiting = true;
         return;
       }
-      // Not under the user's hands: a field being typed in, or a picker's
-      // popover open over it (which keeps its field focused), would be torn
-      // down mid-gesture. Asked again once focus leaves the form.
-      if (_formFocus.hasFocus) {
+      // Not under the user's hands: a field being typed in, a picker's
+      // popover open over it (which keeps its field focused) or a dialog it
+      // opened would be torn down mid-gesture. Asked again once focus leaves
+      // the form.
+      if (_formFocus.hasFocus || _covered()) {
         _awaitFormBlur(check);
         return;
       }
@@ -1939,6 +2009,15 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         vm: old,
       );
       return true;
+    }
+    // A calendar or Add Items is open over the form: its answer is for the
+    // form that opened it. Read again once it has closed.
+    if (_covered()) {
+      final free = Completer<void>();
+      _whenFormIsFree(blurred: false, then: free.complete);
+      await free.future;
+      if (!mounted || !identical(_vm, old)) return true;
+      return _reloadAfterSave(services, old, existingId);
     }
     final next = (widget.reloadVm ?? widget.buildVm)(
       context,

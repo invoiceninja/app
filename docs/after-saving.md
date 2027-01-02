@@ -117,7 +117,12 @@ save is mounted (`_watchInBackground`, the same `awaitRow`):
   (`kLandedCreateSwap` as the `go`'s `extra`, read by `paneRoutePage`): it is
   the same form. It never moves under the user's hands: while anything in
   the form has focus (a field, or a picker whose popover is open, which keeps
-  its field focused) it waits for focus to leave (`_awaitFormBlur`). A form
+  its field focused) it waits for focus to leave (`_awaitFormBlur`), and a
+  dialog over the app (a date's calendar, Add Items) is not leaving: it takes
+  the focus, and its answer goes to the form that opened it, so the move, and
+  a landed save's reload, wait until it has closed and half a second more for
+  the answer (`_whenFormIsFree`). Before 5.1.52 opening the calendar was what
+  set the move off, and the date was lost (Sentry FLUTTER-ADMIN-2S). A form
   with an edit stays. Moving or not, the form stands on the server's copy
   from the landing on (§ An editor whose create landed stands on the
   server's copy, before it can move).

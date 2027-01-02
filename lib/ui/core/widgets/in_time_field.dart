@@ -267,7 +267,8 @@ class _InTimeFieldState extends State<InTimeField> {
       anchorPoint: foldAnchorPoint(context),
       initialTime: widget.value ?? TimeOfDay.now(),
     );
-    if (picked == null) return;
+    // The form may have gone while the picker was open.
+    if (picked == null || !mounted) return;
     _externalText = _format(picked);
     _controller.text = _externalText;
     widget.onChanged(picked);

@@ -550,4 +550,40 @@ void main() {
       expect([d.enabledBorder, d.focusedBorder], everyElement(isNull));
     }
   });
+
+  testWidgets('a pick made after the field has gone is dropped', (
+    tester,
+  ) async {
+    final shown = ValueNotifier(true);
+    addTearDown(shown.dispose);
+    var picks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: ValueListenableBuilder(
+            valueListenable: shown,
+            builder: (_, on, _) => on
+                ? InDateField(
+                    value: DateTime(2026, 5, 4),
+                    formatter: _formatter,
+                    onChanged: (_) => picks++,
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(IconButton).last);
+    await tester.pumpAndSettle();
+    shown.value = false;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(picks, 0);
+  });
 }

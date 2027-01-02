@@ -269,7 +269,7 @@ class _CreditCreateTabState extends State<_CreditCreateTab> {
       formatter: widget.formatter,
       initialSelected: _selectedInvoiceIds.toList(),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _selectedInvoiceIds = picked.toSet());
     }
   }

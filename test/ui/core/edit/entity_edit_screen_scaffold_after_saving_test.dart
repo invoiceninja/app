@@ -771,6 +771,51 @@ void main() {
   });
 
   group('Edit Record, the reload', () {
+    for (final answer in ['Globex', null]) {
+      testScreen('a dialog opened over the form meanwhile: the reload waits '
+          'for ${answer == null ? 'it to close' : 'its answer'}', (
+        tester,
+      ) async {
+        late BuildContext root;
+        await pump(
+          tester,
+          stay: true,
+          storedNow: () => _Rec('c1', fetches == 1 ? 'Acme' : 'ACME INC'),
+          onFetch: (fetch) {
+            if (fetch != 2) return;
+            unawaited(
+              showDialog<String>(
+                context: root,
+                builder: (_) => const AlertDialog(content: Text('calendar')),
+              ).then((picked) {
+                if (picked != null) built.first.setName(picked);
+              }),
+            );
+          },
+        );
+        root = tester.element(find.byKey(const ValueKey('body')));
+        built.single.setName('Acme Inc');
+        await tester.pump();
+        await tapSave(tester);
+        await tester.pump(const Duration(seconds: 5));
+        expect(find.text('calendar'), findsOneWidget);
+        expect(built, hasLength(1));
+
+        Navigator.of(root, rootNavigator: true).pop(answer);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        if (answer == null) {
+          expect(built, hasLength(2), reason: 'reloaded');
+          expect(find.text('name ACME INC'), findsOneWidget);
+        } else {
+          expect(built, hasLength(1));
+          expect(built.single.draft.name, answer);
+          expect(built.single.isDirty, isTrue);
+        }
+      });
+    }
+
     testScreen('an edit made while the save was out is kept: no reload, the '
         'form stays dirty', (tester) async {
       final router = await pump(

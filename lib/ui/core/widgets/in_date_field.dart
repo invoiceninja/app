@@ -319,7 +319,8 @@ class _InDateFieldState extends State<InDateField> {
       firstDate: first,
       lastDate: last,
     );
-    if (picked == null) return;
+    // The form may have gone while the picker was open.
+    if (picked == null || !mounted) return;
     _externalText = _format(picked);
     _controller.text = _externalText;
     widget.onChanged(picked);

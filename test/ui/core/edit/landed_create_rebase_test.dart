@@ -186,12 +186,19 @@ void main() {
           path: '/invoices',
           builder: (_, _) => const Text('invoices'),
           routes: [
-            GoRoute(
-              path: ':id/edit',
-              builder: (_, state) => KeyedSubtree(
-                key: ValueKey('edit:${state.pathParameters['id']}'),
-                child: scaffold(state.pathParameters['id']!),
-              ),
+            // In a navigator of its own, as the app's shell has: a dialog
+            // opens over the app, in the one around it.
+            ShellRoute(
+              builder: (_, _, child) => child,
+              routes: [
+                GoRoute(
+                  path: ':id/edit',
+                  builder: (_, state) => KeyedSubtree(
+                    key: ValueKey('edit:${state.pathParameters['id']}'),
+                    child: scaffold(state.pathParameters['id']!),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -321,4 +328,75 @@ void main() {
     expect(vm.draft.terms, 'Payment due in 30 days');
     expect(vm.original?.id, 'i9');
   });
+
+  for (final (where, root) in [
+    ('over the app', true),
+    ('over its pane', false),
+  ]) {
+    testScreen('a dialog open over the form keeps the form until its answer is '
+        'in (Sentry FLUTTER-ADMIN-2S), $where', (tester) async {
+      final router = await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('field')));
+      await tester.pump();
+      await land(tester);
+
+      // Opening it takes the focus from the form.
+      final vm = built.single;
+      final context = tester.element(find.byKey(const ValueKey('field')));
+      unawaited(
+        showDialog<String>(
+          context: context,
+          useRootNavigator: root,
+          builder: (_) => const AlertDialog(content: Text('calendar')),
+        ).then((answer) async {
+          // Worked on first, as Add Items reads the tasks' dates.
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          vm.setPoNumber(answer!);
+        }),
+      );
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(pathOf(router), '/invoices/$_tmpId/edit');
+      expect(built, hasLength(1));
+
+      FocusManager.instance.primaryFocus?.unfocus();
+      Navigator.of(context, rootNavigator: root).pop('PO-7');
+      await tester.pumpAndSettle();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(built.last.draft.poNumber, 'PO-7');
+      expect(built.last.draft.id, 'i9');
+    });
+
+    testScreen('a dialog closed with no answer lets the form move, $where', (
+      tester,
+    ) async {
+      final router = await pump(tester);
+      final context = tester.element(find.byKey(const ValueKey('field')));
+      unawaited(
+        showDialog<void>(
+          context: context,
+          useRootNavigator: root,
+          builder: (_) => const AlertDialog(content: Text('calendar')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await land(tester);
+      expect(pathOf(router), '/invoices/$_tmpId/edit');
+
+      Navigator.of(context, rootNavigator: root).pop();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      // The focus is back in the form, so it waits as it would have before.
+      expect(pathOf(router), '/invoices/$_tmpId/edit');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(pathOf(router), '/invoices/i9/edit');
+    });
+  }
 }

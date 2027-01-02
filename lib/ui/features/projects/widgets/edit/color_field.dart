@@ -73,7 +73,7 @@ class _ColorFieldState extends State<ColorField> {
         ],
       ),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _value = picked);
       widget.onChanged(picked);
     }
