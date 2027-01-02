@@ -92,6 +92,9 @@ class RecordProfileLayout extends StatelessWidget {
   /// out**: four cards are two rows of two, not three and a stray one
   /// stretched across the whole window.
   static List<List<Widget>> _balanced(List<Widget> cards) {
+    // Only a tail: a long task name or a vendor's notes, before the dates are
+    // ready to draw and with nothing else filled in.
+    if (cards.isEmpty) return const [];
     final rowCount = (cards.length / kRecordProfileCardsPerRow).ceil();
     final perRow = (cards.length / rowCount).ceil();
     return [

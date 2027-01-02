@@ -173,6 +173,19 @@ void main() {
     expect(columns, 1);
   });
 
+  for (final width in [500.0, 1200.0]) {
+    testWidgets('a tail with no lead card is drawn, at $width', (tester) async {
+      await pumpAt(
+        tester,
+        width,
+        RecordProfileLayout(lead: const [], tail: [_card('notes')]),
+      );
+      expect(tester.takeException(), isNull);
+      expect(_rect(tester, 'notes').height, 80);
+      expectNoOverflow(tester);
+    });
+  }
+
   testWidgets('nothing to show builds nothing', (tester) async {
     await pumpAt(tester, 1200, const RecordProfileLayout(lead: []));
     expect(tester.getSize(find.byType(RecordProfileLayout)).height, 0);
